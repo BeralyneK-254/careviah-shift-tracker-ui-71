@@ -74,17 +74,26 @@ const ClockOut: React.FC = () => {
       console.log('Starting clock-out process for schedule:', id);
       
       // Update task statuses first
-      for (const task of tasks) {
+      const taskUpdatePromises = tasks.map(async (task) => {
         try {
           console.log('Updating task:', task.id, task.completed ? 'completed' : 'not_completed');
           await updateTaskStatus(task.id, {
             status: task.completed ? 'completed' : 'not_completed',
             reason: task.reason || undefined,
           });
+          return { success: true, taskId: task.id };
         } catch (error) {
           console.error('Failed to update task:', task.id, error);
-          // Continue with other tasks even if one fails
+          return { success: false, taskId: task.id, error };
         }
+      });
+
+      const taskResults = await Promise.all(taskUpdatePromises);
+      const failedTasks = taskResults.filter(result => !result.success);
+      
+      if (failedTasks.length > 0) {
+        console.warn('Some tasks failed to update:', failedTasks);
+        // Continue with clock-out even if some tasks failed
       }
 
       // End the visit with location if available, otherwise use default coordinates
@@ -93,15 +102,10 @@ const ClockOut: React.FC = () => {
       
       console.log('Ending visit with location:', { latitude: clockOutLat, longitude: clockOutLng });
       
-      try {
-        await endVisit(id, clockOutLat, clockOutLng);
-        console.log('Visit ended successfully');
-      } catch (endVisitError) {
-        console.error('EndVisit failed, but continuing with clock-out:', endVisitError);
-        // Don't fail the entire clock-out process if endVisit fails
-        // The important part is updating task statuses
-      }
+      await endVisit(id, clockOutLat, clockOutLng);
+      console.log('Visit ended successfully');
       
+      // Show success message
       toast({
         title: "Schedule Completed",
         description: "You have successfully completed this schedule.",

@@ -22,6 +22,7 @@ const Dashboard: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const isMounted = useRef(true);
   const isMobile = useIsMobile();
+  const intervalRef = useRef<NodeJS.Timeout | null>(null);
 
   const loadData = async (showErrorToast: boolean = true) => {
     try {
@@ -116,10 +117,20 @@ const Dashboard: React.FC = () => {
       
       console.log('Calculated stats:', calculatedStats);
       
-      // Only update state if component is still mounted
+      // Only update state if component is still mounted - use functional updates to prevent re-renders
       if (isMounted.current) {
-        setSchedules(allSchedules);
-        setStats(calculatedStats);
+        setSchedules(prevSchedules => {
+          // Only update if there are actual changes to prevent unnecessary re-renders
+          const hasChanges = JSON.stringify(prevSchedules) !== JSON.stringify(allSchedules);
+          return hasChanges ? allSchedules : prevSchedules;
+        });
+        
+        setStats(prevStats => {
+          // Only update if there are actual changes
+          const hasChanges = JSON.stringify(prevStats) !== JSON.stringify(calculatedStats);
+          return hasChanges ? calculatedStats : prevStats;
+        });
+        
         if (loading) {
           setLoading(false);
         }
@@ -156,19 +167,46 @@ const Dashboard: React.FC = () => {
     // Initial load with error toast
     loadData(true);
     
-    // Set up silent auto-refresh every 5 seconds
-    const interval = setInterval(() => {
-      if (isMounted.current) {
-        loadData(false); // Silent refresh without error toast
+    // Set up silent auto-refresh every 5 seconds - use requestAnimationFrame for smoother updates
+    const startAutoRefresh = () => {
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
       }
-    }, 5000);
+      
+      intervalRef.current = setInterval(() => {
+        if (isMounted.current && !document.hidden) { // Only refresh when tab is visible
+          requestAnimationFrame(() => {
+            loadData(false); // Silent refresh without error toast
+          });
+        }
+      }, 5000);
+    };
+    
+    startAutoRefresh();
+    
+    // Handle visibility change to pause/resume auto-refresh
+    const handleVisibilityChange = () => {
+      if (document.hidden) {
+        if (intervalRef.current) {
+          clearInterval(intervalRef.current);
+          intervalRef.current = null;
+        }
+      } else {
+        startAutoRefresh();
+      }
+    };
+    
+    document.addEventListener('visibilitychange', handleVisibilityChange);
     
     // Cleanup function
     return () => {
       isMounted.current = false;
-      clearInterval(interval);
+      if (intervalRef.current) {
+        clearInterval(intervalRef.current);
+      }
+      document.removeEventListener('visibilitychange', handleVisibilityChange);
     };
-  }, []);
+  }, []); // Empty dependency array to prevent re-running
 
   const getSchedulesByCategory = () => {
     const today = new Date();
