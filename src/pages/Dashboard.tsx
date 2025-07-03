@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState, useEffect, useRef } from 'react';
 import { Calendar, CheckCircle, Clock } from 'lucide-react';
 import Header from '../components/Header';
 import { Button } from '../components/ui/button';
@@ -20,16 +20,12 @@ const Dashboard: React.FC = () => {
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const isMounted = useRef(true);
   const isMobile = useIsMobile();
 
   const loadData = async (showErrorToast: boolean = true) => {
     try {
-      if (loading) {
-        setLoading(true);
-        setError(null);
-      }
-      
-      console.log('Loading dashboard data...');
+      console.log('Loading dashboard data silently...');
       
       // Load all different schedule types
       const [
@@ -43,6 +39,9 @@ const Dashboard: React.FC = () => {
         scheduleService.getMissedSchedules(),
         scheduleService.getTodayCompletedSchedules()
       ]);
+      
+      // Only update state if component is still mounted
+      if (!isMounted.current) return;
       
       console.log('Today schedules:', todaySchedules);
       console.log('Upcoming schedules:', upcomingSchedules);
@@ -117,39 +116,58 @@ const Dashboard: React.FC = () => {
       
       console.log('Calculated stats:', calculatedStats);
       
-      setSchedules(allSchedules);
-      setStats(calculatedStats);
+      // Only update state if component is still mounted
+      if (isMounted.current) {
+        setSchedules(allSchedules);
+        setStats(calculatedStats);
+        if (loading) {
+          setLoading(false);
+        }
+        setError(null);
+      }
       
       console.log('Dashboard data loaded successfully');
     } catch (err) {
       console.error('Failed to load dashboard data:', err);
-      setError('Failed to load dashboard data. Please try again.');
       
-      // Only show toast on initial load or when explicitly requested
-      if (showErrorToast) {
-        toast({
-          title: "Error",
-          description: "Failed to load dashboard data. Please check your internet connection.",
-          variant: "destructive",
-        });
-      }
-    } finally {
-      if (loading) {
-        setLoading(false);
+      // Only update state if component is still mounted
+      if (isMounted.current) {
+        setError('Failed to load dashboard data. Please try again.');
+        if (loading) {
+          setLoading(false);
+        }
+        
+        // Only show toast on initial load or when explicitly requested
+        if (showErrorToast) {
+          toast({
+            title: "Error",
+            description: "Failed to load dashboard data. Please check your internet connection.",
+            variant: "destructive",
+          });
+        }
       }
     }
   };
 
   useEffect(() => {
+    // Component mounted
+    isMounted.current = true;
+    
     // Initial load with error toast
     loadData(true);
     
     // Set up silent auto-refresh every 5 seconds
     const interval = setInterval(() => {
-      loadData(false); // Silent refresh without error toast
+      if (isMounted.current) {
+        loadData(false); // Silent refresh without error toast
+      }
     }, 5000);
     
-    return () => clearInterval(interval);
+    // Cleanup function
+    return () => {
+      isMounted.current = false;
+      clearInterval(interval);
+    };
   }, []);
 
   const getSchedulesByCategory = () => {

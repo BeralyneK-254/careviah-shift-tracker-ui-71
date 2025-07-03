@@ -21,7 +21,8 @@ const CountdownTimer: React.FC<CountdownTimerProps> = ({
     seconds: number;
     isExpired: boolean;
     isPastDue: boolean;
-  }>({ hours: 0, minutes: 0, seconds: 0, isExpired: false, isPastDue: false });
+    isInGracePeriod: boolean;
+  }>({ hours: 0, minutes: 0, seconds: 0, isExpired: false, isPastDue: false, isInGracePeriod: false });
 
   useEffect(() => {
     const calculateTimeLeft = () => {
@@ -30,9 +31,16 @@ const CountdownTimer: React.FC<CountdownTimerProps> = ({
       const difference = target.getTime() - now.getTime();
       const gracePeriodMs = gracePeriod * 60 * 1000; // Convert minutes to milliseconds
 
-      // If we're past the grace period, mark as expired
+      // If we're way past the grace period, mark as expired
       if (difference < -gracePeriodMs) {
-        setTimeLeft({ hours: 0, minutes: 0, seconds: 0, isExpired: true, isPastDue: true });
+        setTimeLeft({ 
+          hours: 0, 
+          minutes: 0, 
+          seconds: 0, 
+          isExpired: true, 
+          isPastDue: true, 
+          isInGracePeriod: false 
+        });
         if (onExpired) {
           onExpired();
         }
@@ -46,7 +54,14 @@ const CountdownTimer: React.FC<CountdownTimerProps> = ({
         const minutes = Math.floor((absoluteDifference % (1000 * 60 * 60)) / (1000 * 60));
         const seconds = Math.floor((absoluteDifference % (1000 * 60)) / 1000);
 
-        setTimeLeft({ hours, minutes, seconds, isExpired: false, isPastDue: true });
+        setTimeLeft({ 
+          hours, 
+          minutes, 
+          seconds, 
+          isExpired: false, 
+          isPastDue: true, 
+          isInGracePeriod: true 
+        });
         return;
       }
 
@@ -55,7 +70,14 @@ const CountdownTimer: React.FC<CountdownTimerProps> = ({
       const minutes = Math.floor((difference % (1000 * 60 * 60)) / (1000 * 60));
       const seconds = Math.floor((difference % (1000 * 60)) / 1000);
 
-      setTimeLeft({ hours, minutes, seconds, isExpired: false, isPastDue: false });
+      setTimeLeft({ 
+        hours, 
+        minutes, 
+        seconds, 
+        isExpired: false, 
+        isPastDue: false, 
+        isInGracePeriod: false 
+      });
     };
 
     // Calculate immediately
@@ -78,8 +100,21 @@ const CountdownTimer: React.FC<CountdownTimerProps> = ({
 
   const formatTime = (value: number) => value.toString().padStart(2, '0');
 
-  const displayColor = timeLeft.isPastDue ? 'text-red-600' : 'text-orange-600';
-  const prefix = timeLeft.isPastDue ? 'Overdue: ' : '';
+  // Determine display properties based on state
+  let displayColor = 'text-orange-600';
+  let prefix = '';
+  let bgColor = 'bg-orange-50';
+  let borderColor = 'border-orange-200';
+
+  if (timeLeft.isInGracePeriod) {
+    displayColor = 'text-red-600';
+    prefix = 'Grace Period: ';
+    bgColor = 'bg-red-50';
+    borderColor = 'border-red-200';
+  } else if (timeLeft.isPastDue) {
+    displayColor = 'text-red-600';
+    prefix = 'Overdue: ';
+  }
 
   return (
     <div className={`flex items-center space-x-1 ${displayColor} ${className}`}>
