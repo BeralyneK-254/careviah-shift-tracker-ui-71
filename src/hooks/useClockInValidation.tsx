@@ -51,7 +51,7 @@ export const useClockInValidation = () => {
         return false;
       }
 
-      // Remove location validation - just allow clock-in
+      // Allow clock-in
       return true;
     } finally {
       setIsValidating(false);

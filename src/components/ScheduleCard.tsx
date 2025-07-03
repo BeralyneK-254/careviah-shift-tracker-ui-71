@@ -89,14 +89,17 @@ const ScheduleCard: React.FC<ScheduleCardProps> = ({
 
   const statusBadge = getStatusBadge();
   
-  // Check if schedule is starting soon (within 30 minutes)
-  const isStartingSoon = () => {
+  // Check if schedule is in countdown period (5 minutes before to 5 minutes after)
+  const isInCountdownPeriod = () => {
     if (schedule.status !== 'scheduled') return false;
     const scheduleTime = new Date(schedule.shift_time);
     const now = new Date();
     const timeDiff = scheduleTime.getTime() - now.getTime();
-    const thirtyMinutes = 30 * 60 * 1000;
-    return timeDiff > 0 && timeDiff <= thirtyMinutes;
+    const fiveMinutesBefore = 5 * 60 * 1000; // 5 minutes in milliseconds
+    const fiveMinutesAfter = -5 * 60 * 1000; // 5 minutes after (negative)
+    
+    // Show countdown from 5 minutes before until 5 minutes after
+    return timeDiff <= fiveMinutesBefore && timeDiff >= fiveMinutesAfter;
   };
 
   return (
@@ -155,13 +158,14 @@ const ScheduleCard: React.FC<ScheduleCardProps> = ({
             </div>
           </div>
 
-          {/* Countdown Timer for upcoming schedules */}
-          {isStartingSoon() && (
+          {/* Countdown Timer for scheduled appointments in countdown period */}
+          {isInCountdownPeriod() && (
             <div className="mb-4 p-3 bg-orange-50 border border-orange-200 rounded-lg">
               <div className="flex items-center justify-between">
-                <span className="text-sm font-medium text-orange-700">Starting in:</span>
+                <span className="text-sm font-medium text-orange-700">Time to clock-in:</span>
                 <CountdownTimer 
                   targetTime={schedule.shift_time}
+                  gracePeriod={5} // 5 minute grace period
                   onExpired={onRefresh}
                 />
               </div>

@@ -1,4 +1,3 @@
-
 import React, { useState, useEffect } from 'react';
 import { Calendar, CheckCircle, Clock } from 'lucide-react';
 import Header from '../components/Header';
@@ -23,10 +22,12 @@ const Dashboard: React.FC = () => {
   const [error, setError] = useState<string | null>(null);
   const isMobile = useIsMobile();
 
-  const loadData = async () => {
+  const loadData = async (showErrorToast: boolean = true) => {
     try {
-      setLoading(true);
-      setError(null);
+      if (loading) {
+        setLoading(true);
+        setError(null);
+      }
       
       console.log('Loading dashboard data...');
       
@@ -123,21 +124,30 @@ const Dashboard: React.FC = () => {
     } catch (err) {
       console.error('Failed to load dashboard data:', err);
       setError('Failed to load dashboard data. Please try again.');
-      toast({
-        title: "Error",
-        description: "Failed to load dashboard data. Please check your internet connection.",
-        variant: "destructive",
-      });
+      
+      // Only show toast on initial load or when explicitly requested
+      if (showErrorToast) {
+        toast({
+          title: "Error",
+          description: "Failed to load dashboard data. Please check your internet connection.",
+          variant: "destructive",
+        });
+      }
     } finally {
-      setLoading(false);
+      if (loading) {
+        setLoading(false);
+      }
     }
   };
 
   useEffect(() => {
-    loadData();
+    // Initial load with error toast
+    loadData(true);
     
-    // Set up real-time polling every 10 seconds for quick updates
-    const interval = setInterval(loadData, 10000);
+    // Set up silent auto-refresh every 5 seconds
+    const interval = setInterval(() => {
+      loadData(false); // Silent refresh without error toast
+    }, 5000);
     
     return () => clearInterval(interval);
   }, []);
@@ -214,7 +224,7 @@ const Dashboard: React.FC = () => {
           <div className="text-center">
             <h1 className="text-xl sm:text-2xl font-bold text-gray-900 mb-4">Error Loading Dashboard</h1>
             <p className="text-gray-600 mb-4">{error}</p>
-            <Button onClick={loadData}>Try Again</Button>
+            <Button onClick={() => loadData(true)}>Try Again</Button>
           </div>
         </div>
       </div>
@@ -337,7 +347,7 @@ const Dashboard: React.FC = () => {
               <ScheduleCard 
                 key={schedule.id} 
                 schedule={schedule} 
-                onRefresh={loadData}
+                onRefresh={() => loadData(false)}
               />
             ))}
 
@@ -347,7 +357,7 @@ const Dashboard: React.FC = () => {
                 key={schedule.id} 
                 schedule={schedule} 
                 isCompleted={true}
-                onRefresh={loadData}
+                onRefresh={() => loadData(false)}
               />
             ))}
 
@@ -380,7 +390,7 @@ const Dashboard: React.FC = () => {
                       key={schedule.id} 
                       schedule={schedule} 
                       isMissed={true}
-                      onRefresh={loadData}
+                      onRefresh={() => loadData(false)}
                     />
                   ))}
                 </div>
